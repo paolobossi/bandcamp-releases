@@ -21,6 +21,8 @@ jobs:
   ingest:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write # only used by the keepalive step below
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,3 +38,16 @@ jobs:
           MAX_EMAILS: ${{ inputs.max_emails || '40' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: node ingest/run.mjs
+      # GitHub silently disables scheduled workflows in a repo with no commits for
+      # 60 days (this job went dark on 2026-11-17 that way). Push an empty commit
+      # once the last one is 30+ days old so the schedule never lapses.
+      - name: Keepalive
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          age_days=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age_days" -ge 30 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keepalive (last commit was ${age_days} days ago)"
+            git push
+          fi

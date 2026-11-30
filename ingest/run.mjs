@@ -10,6 +10,8 @@
 //   DRY_RUN=1        (parse + print, write nothing, label nothing)
 
 import { extractBandcampUrls, tracksFromPage } from "./parse.mjs";
+import { refreshPlaceholders } from "./refresh.mjs";
+import { fetchPage } from "./bandcamp.mjs";
 
 const {
   GOOGLE_CLIENT_ID,
@@ -24,8 +26,6 @@ const {
 } = process.env;
 
 const dry = DRY_RUN === "1" || DRY_RUN === "true";
-const UA =
-  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 
 function need(v, name) {
   if (!v) { console.error(`Missing env ${name}`); process.exit(1); }
@@ -88,13 +88,6 @@ function collectText(payload) {
   };
   walk(payload);
   return text;
-}
-
-// ---------- Bandcamp ----------
-async function fetchPage(url) {
-  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "text/html" }, redirect: "follow" });
-  if (!r.ok) throw new Error(`bandcamp ${url} ${r.status}`);
-  return r.text();
 }
 
 // ---------- Supabase ----------
@@ -170,6 +163,12 @@ async function main() {
       await g(`/messages/${id}/modify`, { method: "POST", body: JSON.stringify({ addLabelIds: [doneId] }) });
     }
     emailsProcessed++;
+  }
+
+  try {
+    await refreshPlaceholders({ sb, fetchPage, dry });
+  } catch (e) {
+    console.log(`::warning::placeholder refresh failed: ${e.message}`);
   }
 
   if (!dry) {

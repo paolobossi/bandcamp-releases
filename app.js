@@ -251,16 +251,29 @@ async function playRow(t) {
   $("#p-artist").textContent = t.artist || "";
   $("#p-toggle").innerHTML = ICON_SPINNER;
   updatePlayerActions();
+
+  // Stop the previous song so it can't keep playing under this track's title.
+  const unplayable = (msg) => {
+    audio.pause();
+    $("#p-toggle").innerHTML = ICON_PLAY;
+    $("#p-title").textContent = `${t.title} — ${msg}`;
+  };
+  // "#locked-N" rows are preorder placeholders with no audio; asking the
+  // resolver for one could only ever return some other track's stream.
+  if (t.bandcamp_track_url.includes("#locked-")) return unplayable("not streamable yet");
+
   try {
     let url = t.stream_url;
     // stored URL expires within ~a day — always refresh via the resolver
     const r = await fetch(`${FN}/resolve-stream?track_url=${encodeURIComponent(t.bandcamp_track_url)}`, { headers: H });
     const j = await r.json();
+    if (current !== t.id) return; // user already moved on to another track
     if (j && j.url) url = j.url;
-    if (!url) { $("#p-title").textContent = t.title + " — not streamable"; $("#p-toggle").innerHTML = ICON_PLAY; return; }
+    if (!url) return unplayable("not streamable");
     audio.src = url;
     await audio.play();
   } catch (e) {
+    if (current !== t.id) return;
     $("#p-toggle").innerHTML = ICON_PLAY;
     $("#p-title").textContent = t.title + " — playback error";
   }
