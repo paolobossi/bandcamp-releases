@@ -11,6 +11,7 @@
 
 import { extractBandcampUrls, tracksFromPage } from "./parse.mjs";
 import { refreshPlaceholders, collapseCrossHostDuplicates } from "./refresh.mjs";
+import { syncLikedToSpotify } from "./spotify.mjs";
 import { fetchPage, fetchPageFull } from "./bandcamp.mjs";
 
 const {
@@ -166,7 +167,11 @@ async function main() {
   }
 
   // Housekeeping; a failure here must never lose the email ingestion above.
-  for (const [name, fn] of [["placeholder refresh", refreshPlaceholders], ["duplicate cleanup", collapseCrossHostDuplicates]]) {
+  for (const [name, fn] of [
+    ["placeholder refresh", refreshPlaceholders],
+    ["duplicate cleanup", collapseCrossHostDuplicates],
+    ["spotify sync", syncLikedToSpotify], // after cleanup so likes carried over from placeholders are included
+  ]) {
     try {
       await fn({ sb, fetchPageFull, dry });
     } catch (e) {
