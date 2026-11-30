@@ -10,8 +10,8 @@
 //   DRY_RUN=1        (parse + print, write nothing, label nothing)
 
 import { extractBandcampUrls, tracksFromPage } from "./parse.mjs";
-import { refreshPlaceholders } from "./refresh.mjs";
-import { fetchPage } from "./bandcamp.mjs";
+import { refreshPlaceholders, collapseCrossHostDuplicates } from "./refresh.mjs";
+import { fetchPage, fetchPageFull } from "./bandcamp.mjs";
 
 const {
   GOOGLE_CLIENT_ID,
@@ -165,10 +165,13 @@ async function main() {
     emailsProcessed++;
   }
 
-  try {
-    await refreshPlaceholders({ sb, fetchPage, dry });
-  } catch (e) {
-    console.log(`::warning::placeholder refresh failed: ${e.message}`);
+  // Housekeeping; a failure here must never lose the email ingestion above.
+  for (const [name, fn] of [["placeholder refresh", refreshPlaceholders], ["duplicate cleanup", collapseCrossHostDuplicates]]) {
+    try {
+      await fn({ sb, fetchPageFull, dry });
+    } catch (e) {
+      console.log(`::warning::${name} failed: ${e.message}`);
+    }
   }
 
   if (!dry) {
