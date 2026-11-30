@@ -54,3 +54,23 @@ SUPABASE_URL=… SUPABASE_SERVICE_KEY=… DRY_RUN=1 node ingest/run.mjs
 
 Served from the repo root by GitHub Pages. `config.js` holds the Supabase URL and
 anon key — both are safe to expose (RLS limits writes to the two state columns).
+
+## Spotify sync
+
+After each ingest, liked tracks are looked up on Spotify and added to a private
+playlist called **Bandcamp** (add-only: un-liking never removes anything). A track is
+accepted only when title + artist agree and the length is within 4 s. The outcome is
+stored per track (`spotify_status` = `matched` / `not_found`, `spotify_uri`); the
+player shows matched ones in an **Added to Spotify** section of the Liked tab with a
+Spotify tag. Misses are re-checked every 30 days.
+
+Setup (once): create an app at developer.spotify.com (Web API, redirect URI
+`http://127.0.0.1:8888/callback`), run
+`SPOTIFY_CLIENT_ID=… SPOTIFY_CLIENT_SECRET=… node ingest/get-spotify-token.mjs`, and
+store `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REFRESH_TOKEN` as repo
+secrets. Run `supabase/migrations/20261130_spotify_sync.sql` in the Supabase SQL editor.
+
+**The Spotify login expires after ~180 days** (set 2026-11-30, so redo it by about
+2027-05-25). When it does, the daily run logs
+`::warning::spotify sync failed: Spotify login expired…` — re-run the login script and
+update the `SPOTIFY_REFRESH_TOKEN` secret. Everything else keeps working meanwhile.

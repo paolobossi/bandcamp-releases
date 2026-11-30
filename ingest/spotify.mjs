@@ -11,7 +11,7 @@
 // Env (all three required, otherwise the step is skipped):
 //   SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SPOTIFY_REFRESH_TOKEN
 // Optional:
-//   SPOTIFY_PLAYLIST_NAME  (default "Bandcamp Liked"; found by name, created if missing)
+//   SPOTIFY_PLAYLIST_NAME  (default "Bandcamp"; found by name, created if missing)
 //   SPOTIFY_PLAYLIST_ID    (use this playlist instead of looking one up by name)
 
 const API = "https://api.spotify.com/v1";
@@ -97,7 +97,14 @@ async function token(env) {
     },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: refresh }),
   });
-  if (!r.ok) throw new Error(`spotify token ${r.status}: ${await r.text()}`);
+  if (!r.ok) {
+    const body = await r.text();
+    if (/invalid_grant/.test(body)) {
+      // Spotify refresh tokens for this app last ~180 days.
+      throw new Error("Spotify login expired or revoked: re-run `node ingest/get-spotify-token.mjs` and update the SPOTIFY_REFRESH_TOKEN secret");
+    }
+    throw new Error(`spotify token ${r.status}: ${body}`);
+  }
   return (await r.json()).access_token;
 }
 
@@ -134,7 +141,7 @@ async function withFallback(fns) {
 
 async function findOrCreatePlaylist(sp, env, dry, log) {
   if (env.SPOTIFY_PLAYLIST_ID) return env.SPOTIFY_PLAYLIST_ID;
-  const name = env.SPOTIFY_PLAYLIST_NAME || "Bandcamp Liked";
+  const name = env.SPOTIFY_PLAYLIST_NAME || "Bandcamp";
   const me = await sp("/me");
   for (let url = "/me/playlists?limit=50"; url; ) {
     const page = await sp(url);

@@ -43,6 +43,13 @@ async function api(path, opts = {}) {
 
 function releaseKey(t) { return t.bandcamp_release_url || t.bandcamp_track_url; }
 
+// Set by the daily ingest once the track has been added to the Spotify playlist.
+function onSpotify(t) { return t.spotify_status === "matched"; }
+function spotifyUrl(t) {
+  const id = String(t.spotify_uri || "").split(":")[2];
+  return id ? `https://open.spotify.com/track/${id}` : null;
+}
+
 // Recency-ordered, but tracks from the same release stay grouped and in track order.
 function groupByRelease(list) {
   const order = [];
@@ -69,6 +76,9 @@ async function load() {
   try {
     const raw = await api(`/tracks?select=*&${TABS[tab].q}&order=created_at.desc&limit=1000`);
     rows = groupByRelease(raw);
+    // Liked tab: tracks already in the Spotify playlist go in their own section
+    // below the rest. `rows` must stay in display order (prev/next walks it).
+    if (tab === "liked") rows = [...rows.filter((t) => !onSpotify(t)), ...rows.filter(onSpotify)];
   } catch (e) {
     loadingEl.textContent = "Failed to load: " + e.message;
     return;
@@ -109,7 +119,18 @@ function render() {
 
   let lastKey = null;
   let firstRow = true;
+  let spotifySection = false;
   for (const t of rows) {
+    if (tab === "liked" && !spotifySection && onSpotify(t)) {
+      spotifySection = true;
+      lastKey = null; // a release split across both sections gets its header again
+      const n = rows.filter(onSpotify).length;
+      const sh = document.createElement("li");
+      sh.className = "section-header";
+      sh.innerHTML = `<span>Added to Spotify</span><span class="sh-count">${n} track${n === 1 ? "" : "s"}</span>`;
+      listEl.append(sh);
+      firstRow = true;
+    }
     const key = releaseKey(t);
     const isNewGroup = key !== lastKey;
     if (isNewGroup) {
@@ -152,9 +173,17 @@ function render() {
     const info = document.createElement("div");
     info.className = "info";
     const sub = [t.artist, t.album, fmtDate(t.released_at)].filter(Boolean).join(" · ");
+    const spUrl = onSpotify(t) ? spotifyUrl(t) : null;
+    const spTag = onSpotify(t)
+      ? (spUrl
+          ? `<a class="sp-tag" href="${esc(spUrl)}" target="_blank" rel="noopener" title="Open on Spotify">Spotify</a>`
+          : '<span class="sp-tag">Spotify</span>')
+      : "";
     info.innerHTML =
-      `<div class="t">${esc(t.title)}${t.is_clip_only ? '<span class="clip">clip</span>' : ""}</div>` +
+      `<div class="t">${esc(t.title)}${t.is_clip_only ? '<span class="clip">clip</span>' : ""}${spTag}</div>` +
       `<div class="s">${esc(sub)}</div>`;
+    const spLink = info.querySelector("a.sp-tag");
+    if (spLink) spLink.onclick = (e) => e.stopPropagation(); // don't start playback
     info.style.cursor = "pointer";
     info.onclick = () => playRow(t);
 

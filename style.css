@@ -67,6 +67,14 @@ h1 { font-size: 18px; font-weight: 650; letter-spacing: .2px; display: flex; ali
   color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .2px;
 }
 
+.section-header {
+  list-style: none; display: flex; align-items: baseline; gap: 10px;
+  margin: 26px 0 4px; padding: 14px 8px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 15px; font-weight: 700; color: var(--text);
+}
+.section-header .sh-count { font-size: 12px; font-weight: 500; color: var(--muted); }
+
 .row {
   display: grid;
   grid-template-columns: 48px 1fr 106px;
@@ -93,6 +101,8 @@ h1 { font-size: 18px; font-weight: 650; letter-spacing: .2px; display: flex; ali
 .info { min-width: 0; }
 .info .t { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .info .s { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info .t .sp-tag { font-size: 10px; font-weight: 650; color: #1ed760; border: 1px solid #1ed76066; border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; text-decoration: none; }
+.info .t a.sp-tag:hover { background: #1ed76022; }
 .info .t .clip { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
 
 .actions { display: flex; gap: 2px; }
