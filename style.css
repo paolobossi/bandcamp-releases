@@ -67,14 +67,6 @@ h1 { font-size: 18px; font-weight: 650; letter-spacing: .2px; display: flex; ali
   color: var(--muted); font-size: 12px; font-weight: 650; letter-spacing: .2px;
 }
 
-.section-header {
-  list-style: none; display: flex; align-items: baseline; gap: 10px;
-  margin: 26px 0 4px; padding: 14px 8px 4px;
-  border-top: 1px solid var(--border);
-  font-size: 15px; font-weight: 700; color: var(--text);
-}
-.section-header .sh-count { font-size: 12px; font-weight: 500; color: var(--muted); }
-
 .row {
   display: grid;
   grid-template-columns: 48px 1fr 106px;

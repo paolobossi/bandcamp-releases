@@ -23,7 +23,8 @@ const ICON_SPINNER = `<svg viewBox="0 0 24 24" class="spinner" fill="none" strok
 
 const TABS = {
   new:    { q: "rating=eq.unrated", empty: "No new releases. All caught up." },
-  liked:  { q: "rating=eq.liked",   empty: "Nothing liked yet." },
+  // Liked tracks already added to the Spotify playlist are left out: that list is "still to buy / not on Spotify".
+  liked:  { q: "rating=eq.liked&or=(spotify_status.is.null,spotify_status.neq.matched)", empty: "Nothing here. Everything you liked is on Spotify." },
   hidden: { q: "rating=eq.hidden",  empty: "Nothing hidden." },
 };
 const TAB_RATING = { new: "unrated", liked: "liked", hidden: "hidden" };
@@ -76,9 +77,6 @@ async function load() {
   try {
     const raw = await api(`/tracks?select=*&${TABS[tab].q}&order=created_at.desc&limit=1000`);
     rows = groupByRelease(raw);
-    // Liked tab: tracks already in the Spotify playlist go in their own section
-    // below the rest. `rows` must stay in display order (prev/next walks it).
-    if (tab === "liked") rows = [...rows.filter((t) => !onSpotify(t)), ...rows.filter(onSpotify)];
   } catch (e) {
     loadingEl.textContent = "Failed to load: " + e.message;
     return;
@@ -119,18 +117,7 @@ function render() {
 
   let lastKey = null;
   let firstRow = true;
-  let spotifySection = false;
   for (const t of rows) {
-    if (tab === "liked" && !spotifySection && onSpotify(t)) {
-      spotifySection = true;
-      lastKey = null; // a release split across both sections gets its header again
-      const n = rows.filter(onSpotify).length;
-      const sh = document.createElement("li");
-      sh.className = "section-header";
-      sh.innerHTML = `<span>Added to Spotify</span><span class="sh-count">${n} track${n === 1 ? "" : "s"}</span>`;
-      listEl.append(sh);
-      firstRow = true;
-    }
     const key = releaseKey(t);
     const isNewGroup = key !== lastKey;
     if (isNewGroup) {
@@ -250,11 +237,10 @@ async function toggleHide(t) {
 async function patchRelease(key, rating) {
   const group = rows.filter((r) => releaseKey(r) === key);
   if (!group.length) return;
-  const col = group[0].bandcamp_release_url === key ? "bandcamp_release_url" : "bandcamp_track_url";
-  // Scope to the rating currently shown in this tab, so a track rated
-  // differently elsewhere (e.g. already liked) is never clobbered by a
-  // bulk release action taken from another tab.
-  await api(`/tracks?${col}=eq.${encodeURIComponent(key)}&rating=eq.${TAB_RATING[tab]}`, {
+  // Only the tracks listed on screen, and only those still holding this tab's
+  // rating: a track rated differently elsewhere, or hidden from this tab (liked
+  // and already on Spotify), is never touched by a bulk release action.
+  await api(`/tracks?id=in.(${group.map((r) => r.id).join(",")})&rating=eq.${TAB_RATING[tab]}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
     body: JSON.stringify({ rating }),
@@ -383,7 +369,7 @@ $("#tabs").onclick = (e) => {
 // on every render() so it updates instantly as you like/hide tracks.
 function updateStats() {
   const releases = new Set(rows.map((r) => releaseKey(r)));
-  const label = tab === "new" ? "left to review" : tab === "liked" ? "liked" : "hidden";
+  const label = tab === "new" ? "left to review" : tab === "liked" ? "liked, not on Spotify" : "hidden";
   $("#stats").textContent =
     `${rows.length} track${rows.length === 1 ? "" : "s"} from ${releases.size} release${releases.size === 1 ? "" : "s"} ${label}`;
 }
